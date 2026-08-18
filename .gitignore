@@ -36,9 +36,6 @@ ScaffoldingReadMe.txt
 # NuGet Symbol Packages
 *.snupkg
 
-# dotenv environment variables file
-.env
-
 # Others
 ~$*
 *~
@@ -55,3 +52,12 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+/.cr
+/.vs
+config
+v17
+FileContentIndex
+ProjectEvaluation
+/wwf.pdf
+/Example.Service/Example.Service.csproj
+/Test.Workflow.Service/Test.Workflow.Service.csproj

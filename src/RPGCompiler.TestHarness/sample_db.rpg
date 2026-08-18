@@ -1,0 +1,7 @@
+DCL- id INT
+DCL- name CHAR(50)
+DBQ- SELECT id, name FROM persons WHERE id = :id
+DBMAP- id -> id
+DBMAP- name -> name
+DBX- UPDATE persons SET name = :name WHERE id = :id
+

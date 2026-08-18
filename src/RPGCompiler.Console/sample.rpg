@@ -1,0 +1,11 @@
+DCL-EMPID INT
+DCL-NAME CHAR(30)
+EVAL- EMPID = 100
+IF- EMPID == 100
+EVAL- Console.WriteLine("Matched 100");
+ELSE
+EVAL- Console.WriteLine("No match");
+ENDIF
+DO- 3
+EVAL- Console.WriteLine("Loop");
+ENDDO
