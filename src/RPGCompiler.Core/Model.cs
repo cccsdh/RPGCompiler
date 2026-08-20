@@ -24,7 +24,12 @@ namespace RPGCompiler.Core
         ApiMap,
         ReadMap,
         DbMap,
-        RpgOp
+        RpgOp,
+        Tag,
+        Goto,
+        Comp,
+        DclFile,
+        Defn
     }
 
     public class RpgStatement
@@ -57,6 +62,15 @@ namespace RPGCompiler.Core
         public List<RecordMapping>? RecordMappings { get; set; }
         // Mappings for DB query results (column -> variable)
         public List<RecordMapping>? DbMappings { get; set; }
+        // Factor 1 / Factor 2 operands for classical fixed-format opcodes (e.g. COMP)
+        public string? Factor1 { get; set; }
+        public string? Factor2 { get; set; }
+        // Label name for TAG/GOTO
+        public string? LabelName { get; set; }
+        // Resulting indicator names for opcodes like COMP: [greaterThan, lessThan, equal] (null entry = not specified)
+        public List<string?>? ResultingIndicators { get; set; }
+        // Array dimension for DCL- declarations using DIM(n)
+        public int? ArrayDim { get; set; }
     }
 
     public class ApiMapping

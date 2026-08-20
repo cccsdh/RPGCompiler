@@ -1,0 +1,67 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "RPG",
+  "scopeName": "source.rpg",
+  "patterns": [
+    { "include": "#strings" },
+    { "include": "#indicators" },
+    { "include": "#indicator-suffix" },
+    { "include": "#dash-keywords" },
+    { "include": "#conditional-opcodes" },
+    { "include": "#case-entry" },
+    { "include": "#classical-opcodes" },
+    { "include": "#numbers" },
+    { "include": "#arrow" }
+  ],
+  "repository": {
+    "strings": {
+      "name": "string.quoted.double.rpg",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        { "name": "constant.character.escape.rpg", "match": "\\\\." }
+      ]
+    },
+    "indicators": {
+      "comment": "*IN01, *IN(01), *INLR style indicator references",
+      "name": "variable.language.indicator.rpg",
+      "match": "\\*IN\\(?[A-Za-z0-9]{1,4}\\)?"
+    },
+    "indicator-suffix": {
+      "comment": "the generic IND(hi,lo,eq) resulting-indicator clause any classical opcode can carry",
+      "match": "\\b(IND)\\s*(\\()",
+      "captures": {
+        "1": { "name": "keyword.control.rpg" },
+        "2": { "name": "punctuation.section.parens.rpg" }
+      }
+    },
+    "dash-keywords": {
+      "comment": "modern free-form DSL keywords (DCL-, EVAL-, IF-, CALL-, etc.)",
+      "name": "keyword.control.rpg",
+      "match": "(?i)^\\s*(DCL|DCLF|EVAL|IF|ELSEIF|DO|BEGSR|CALL|EXSR|EEXSR|PARAM|READ|READP|READMAP|WRITE|DBQ|DBQUERY|DBX|DBEXEC|DBMAP|APICALL|API|APIMAP|APIHDR|APIBEARER|EXECSQL|EXEC|TAG|GOTO|DEFN)-"
+    },
+    "conditional-opcodes": {
+      "comment": "fixed-format condition-code opcodes: IFxx, DOUxx, DOWxx, ANDxx, ORxx, CASxx",
+      "name": "keyword.control.conditional.rpg",
+      "match": "(?i)\\b(IF|DOU|DOW|AND|OR|CAS)(EQ|NE|LT|LE|GT|GE)\\b"
+    },
+    "case-entry": {
+      "comment": "CASE selector-dispatch entries: value:, v1 OR v2:, v1 THRU v2:, *ELSE:",
+      "match": "(?i)(\\*ELSE|\\bTHRU\\b|\\bOR\\b)",
+      "name": "keyword.control.rpg"
+    },
+    "classical-opcodes": {
+      "comment": "classical RPG II/III mnemonics recognized by the parser (bare, no dash)",
+      "name": "keyword.other.opcode.rpg",
+      "match": "(?i)^\\s*(ADD|SUB|MUL|MULT|DIV|MVR|SQRT|XFOOT|Z-ADD|Z-SUB|COMP|TESTN|TESTZ|TESTB|MOVEL|MOVEA|MOVE|SETON|SETOFF|SETOF|BEGSR|ENDSR|GOTO|TAG|CASE|CAS|END|ENDIF|ENDDO|ELSE|CHAIN|CLOSE|DELET|DSPLY|EXCPT|READE|SETLL|DEBUG|DUMP|LOKUP|SORTA|TIME|EXFMT|CALLP|RETURN|ITER|LEAVE|LEAVESR)\\b"
+    },
+    "numbers": {
+      "name": "constant.numeric.rpg",
+      "match": "-?\\b\\d+(\\.\\d+)?\\b"
+    },
+    "arrow": {
+      "name": "keyword.operator.mapping.rpg",
+      "match": "->"
+    }
+  }
+}

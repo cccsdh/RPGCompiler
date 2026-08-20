@@ -1,0 +1,82 @@
+{
+  "name": "rpgcompiler-vscode",
+  "displayName": "RPGCompiler",
+  "description": "Language support and tooling for the RPGCompiler DSL: file association, syntax highlighting, and a Compile & Run command.",
+  "version": "0.0.1",
+  "publisher": "rpgcompiler",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:rpg",
+    "onCommand:rpgcompiler.compileAndRun"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "rpg",
+        "aliases": [
+          "RPG",
+          "rpg"
+        ],
+        "extensions": [
+          ".rpg"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "rpg",
+        "scopeName": "source.rpg",
+        "path": "./syntaxes/rpg.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "rpgcompiler.compileAndRun",
+        "title": "RPG: Compile and Run Current File",
+        "category": "RPGCompiler"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "when": "resourceLangId == rpg",
+          "command": "rpgcompiler.compileAndRun",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "RPGCompiler",
+      "properties": {
+        "rpgcompiler.dotnetPath": {
+          "type": "string",
+          "default": "dotnet",
+          "description": "Path to the dotnet executable used to run the RPGCompiler console tool."
+        },
+        "rpgcompiler.consoleProjectPath": {
+          "type": "string",
+          "default": "src/RPGCompiler.Console",
+          "description": "Path to the RPGCompiler.Console project, relative to the workspace folder."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.0",
+    "@types/vscode": "^1.74.0",
+    "typescript": "^5.4.0"
+  }
+}
