@@ -6,7 +6,13 @@ namespace RPGCompiler.Core
 {
     public static class Generator
     {
-        public static string GenerateCSharp(IEnumerable<RpgStatement> statements, string @namespace = "RpgGenerated")
+        // breakOnEntry: emit a Debugger.Break() (guarded by Debugger.IsAttached) as the first
+        // statement of RunAsync, so a debugger attached to the host stops inside the generated code.
+        // sourcePath: emit "#line N sourcePath" before each statement's code (from RpgStatement.Line),
+        // so compiler diagnostics (and debug sequence points) map back to the .rpg source lines.
+        // diagnostics: if given, receives a warning per statement the generator couldn't translate.
+        public static string GenerateCSharp(IEnumerable<RpgStatement> statements, string @namespace = "RpgGenerated",
+            bool breakOnEntry = false, string? sourcePath = null, List<GeneratorDiagnostic>? diagnostics = null)
         {
             var stmtList = statements is System.Collections.Generic.IList<RpgStatement> ? (System.Collections.Generic.IList<RpgStatement>)statements : new List<RpgStatement>(statements);
             var declared = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -31,6 +37,7 @@ namespace RPGCompiler.Core
             // Consolidate standalone DbMap statements by attaching their mappings to the
             // most recent preceding DbQuery. This allows users to write DBQ-/DBMAP-
             // separately and generator to emit mapping against the query result.
+            var consumedDbMaps = new HashSet<RpgStatement>();
             for (int i = 0; i < stmtList.Count; i++)
             {
                 var s = stmtList[i];
@@ -45,6 +52,7 @@ namespace RPGCompiler.Core
                             stmtList[j].DbMappings.AddRange(s.DbMappings);
                             // mark this DbMap as consumed so it won't be emitted
                             s.Type = RpgStatementType.Unknown;
+                            consumedDbMaps.Add(s);
                             break;
                         }
                     }
@@ -72,10 +80,14 @@ namespace RPGCompiler.Core
             sb.AppendLine("    {");
             sb.AppendLine("        public static async System.Threading.Tasks.Task RunAsync()");
             sb.AppendLine("        {");
+            if (breakOnEntry)
+                sb.AppendLine("            if (System.Diagnostics.Debugger.IsAttached) System.Diagnostics.Debugger.Break();");
             sb.AppendLine("            var _indicators = new System.Collections.Generic.Dictionary<string, bool>();");
 
+            var anyLineMapped = false;
             foreach (var s in statements)
             {
+                var stmtStart = sb.Length;
                 switch (s.Type)
                 {
                     case RpgStatementType.Dcl:
@@ -175,6 +187,7 @@ namespace RPGCompiler.Core
                         else
                         {
                             sb.AppendLine("            // BEGSR: missing subroutine name");
+                            diagnostics?.Add(new GeneratorDiagnostic { Line = s.Line, Message = "BEGSR is missing a subroutine name." });
                         }
                         break;
                     case RpgStatementType.EndSr:
@@ -401,6 +414,7 @@ namespace RPGCompiler.Core
                             if (parts.Length > 0)
                             {
                                 var op = parts[0].ToUpperInvariant();
+                                var lengthBeforeOp = sb.Length;
                                 switch (op)
                                 {
                                     case "CHAIN":
@@ -703,16 +717,31 @@ namespace RPGCompiler.Core
                                         break;
                                     default:
                                         sb.AppendLine($"            // unhandled RPG op: {s.Expression}");
+                                        diagnostics?.Add(new GeneratorDiagnostic { Line = s.Line, Message = $"{s.RpgOp} is recognized but not implemented; it will be skipped." });
                                         break;
                                 }
+                                // a handled opcode emits nothing when its operands don't match any accepted form
+                                if (sb.Length == lengthBeforeOp)
+                                    diagnostics?.Add(new GeneratorDiagnostic { Line = s.Line, Message = op == "MVR"
+                                        ? "MVR generated no code: it needs a result operand and must directly follow a DIV."
+                                        : $"{op} generated no code: check its operands against the expected syntax." });
                             }
                         }
                         break;
                     default:
                         sb.AppendLine($"            // unknown: {s.Raw}");
+                        if (!consumedDbMaps.Contains(s))
+                            diagnostics?.Add(new GeneratorDiagnostic { Line = s.Line, Message = "Unrecognized statement; it will be skipped." });
                         break;
                 }
+                if (sourcePath != null && s.Line.HasValue && sb.Length > stmtStart)
+                {
+                    MapToSourceLine(sb, stmtStart, s.Line.Value, sourcePath);
+                    anyLineMapped = true;
+                }
             }
+            if (anyLineMapped)
+                sb.AppendLine("#line default");
 
             sb.AppendLine("        }");
             sb.AppendLine();
@@ -723,6 +752,22 @@ namespace RPGCompiler.Core
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();
+        }
+
+        // Prefixes every line appended since `start` with "#line N" so all of a statement's
+        // generated lines (a statement often emits several, e.g. a comment plus code) map to its
+        // source line; a single "#line N" would map the following lines to N+1, N+2, ...
+        private static void MapToSourceLine(StringBuilder sb, int start, int line, string sourcePath)
+        {
+            var chunk = sb.ToString(start, sb.Length - start);
+            sb.Length = start;
+            var directive = $"#line {line} \"{sourcePath}\"";
+            foreach (var l in chunk.Split(Environment.NewLine))
+            {
+                if (l.Length == 0) continue;
+                sb.AppendLine(directive);
+                sb.AppendLine(l);
+            }
         }
 
         private static readonly System.Text.RegularExpressions.Regex IndicatorRefPattern =

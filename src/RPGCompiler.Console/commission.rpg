@@ -1,0 +1,40 @@
+00100H
+00200H* Fixed-format RPG sample: compile-time tables and arrays, LOKUP,
+00300H* arithmetic with half adjust, CASE, a subroutine, and the program
+00400H* cycle (detail calculations, then LR total calculations).
+00500E                    TABRGN  4   4  2  ATABRAT  4 3
+00600E                    SALES   4   4  7 2
+00700E                    RGN     4   4  2
+00800C* Commission on each sale at its region's rate
+00900C                     Z-ADD0         TOTAL   92
+01000C                     Z-ADD0         COMM    92
+01100C           1         DO   4         I       30
+01200C           RGN,I     LOKUPTABRGN    TABRAT         50
+01300C  N50                EXSR NOTFND
+01400C   50      SALES,I   MULT TABRAT    AMT     92H
+01500C   50      COMM      ADD  AMT       COMM
+01600C           TOTAL     ADD  SALES,I   TOTAL
+01700C                     END
+01800C           COMM      COMP 1000                 60
+01900C                     CASE COMM
+02000C           0         THRU
+02100C           499.99    :
+02200C                     MOVEL'SMALL'   BAND    5
+02300C           *ELSE     :
+02400C                     MOVEL'LARGE'   BAND
+02500C                     END
+02600C                     SETON                     LR
+02700C* Total calculations: performed once, at end of job
+02800CLR         TOTAL     DSPLYCON
+02900CLR         COMM      DSPLYCON
+03000CLR         BAND      DSPLYCON
+03100CLR 60      'BONUS'   DSPLYCON
+03200CSR         NOTFND    BEGSR
+03300CSR         'NO RATE' DSPLYCON
+03400CSR                   ENDSR
+**
+EA0050NO0075SO0060WE0040
+**
+0400000052505000980991200000
+**
+NOEASOXX

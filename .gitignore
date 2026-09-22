@@ -62,3 +62,6 @@ ProjectEvaluation
 /86000544-103.pdf
 /Example.Service/Example.Service.csproj
 /Test.Workflow.Service/Test.Workflow.Service.csproj
+
+# RPGCompiler --debug output (generated C#, .dll, .pdb)
+.rpgcompiler/

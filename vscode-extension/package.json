@@ -1,20 +1,24 @@
 {
   "name": "rpgcompiler-vscode",
   "displayName": "RPGCompiler",
-  "description": "Language support and tooling for the RPGCompiler DSL: file association, syntax highlighting, and a Compile & Run command.",
+  "description": "Language support and tooling for the RPGCompiler DSL: syntax highlighting, a language server (diagnostics, completions, go-to-definition, hovers), Compile & Run, tasks, and debugging of generated programs.",
   "version": "0.0.1",
   "publisher": "rpgcompiler",
   "license": "MIT",
   "private": true,
   "engines": {
-    "vscode": "^1.74.0"
+    "vscode": "^1.91.0"
   },
   "categories": [
     "Programming Languages"
   ],
   "activationEvents": [
     "onLanguage:rpg",
-    "onCommand:rpgcompiler.compileAndRun"
+    "onCommand:rpgcompiler.compileAndRun",
+    "onCommand:rpgcompiler.debugCurrentFile",
+    "onDebugResolve:rpg",
+    "onDebugInitialConfigurations",
+    "onCommand:workbench.action.tasks.runTask"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -43,6 +47,16 @@
         "command": "rpgcompiler.compileAndRun",
         "title": "RPG: Compile and Run Current File",
         "category": "RPGCompiler"
+      },
+      {
+        "command": "rpgcompiler.debugCurrentFile",
+        "title": "RPG: Debug Current File",
+        "category": "RPGCompiler"
+      },
+      {
+        "command": "rpgcompiler.restartLanguageServer",
+        "title": "RPG: Restart Language Server",
+        "category": "RPGCompiler"
       }
     ],
     "menus": {
@@ -51,9 +65,122 @@
           "when": "resourceLangId == rpg",
           "command": "rpgcompiler.compileAndRun",
           "group": "navigation"
+        },
+        {
+          "when": "resourceLangId == rpg",
+          "command": "rpgcompiler.debugCurrentFile",
+          "group": "navigation"
         }
       ]
     },
+    "taskDefinitions": [
+      {
+        "type": "rpg",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "run",
+              "check"
+            ],
+            "enumDescriptions": [
+              "Compile and run the .rpg file",
+              "Compile the .rpg file without running it, reporting errors in the Problems panel"
+            ],
+            "description": "What to do with the .rpg file."
+          },
+          "file": {
+            "type": "string",
+            "description": "The .rpg file to run or check. Defaults to ${file} (the active editor's file)."
+          }
+        }
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "rpg",
+        "label": "RPG (RPGCompiler)",
+        "languages": [
+          "rpg"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "The .rpg file to compile and debug.",
+                "default": "${file}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Break at the start of the generated program's RunAsync().",
+                "default": true
+              },
+              "emitDir": {
+                "type": "string",
+                "description": "Directory the generated .g.cs/.dll/.pdb are written to. Defaults to a .rpgcompiler folder next to the .rpg file."
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Working directory for the program (appsettings.json is read from here). Defaults to the workspace folder.",
+                "default": "${workspaceFolder}"
+              },
+              "env": {
+                "type": "object",
+                "description": "Environment variables, e.g. RPGCOMPILER_DB / RPGCOMPILER_DB_PROVIDER.",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "default": {}
+              },
+              "console": {
+                "type": "string",
+                "enum": [
+                  "internalConsole",
+                  "integratedTerminal",
+                  "externalTerminal"
+                ],
+                "description": "Where program output goes. integratedTerminal (the default) is needed for DSPLY input.",
+                "default": "integratedTerminal"
+              },
+              "justMyCode": {
+                "type": "boolean",
+                "description": "Only step through user code (the generated program and RPGCompiler sources).",
+                "default": true
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "rpg",
+            "request": "launch",
+            "name": "Debug RPG File",
+            "program": "${file}",
+            "stopOnEntry": true
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "RPG: Debug RPG File",
+            "description": "Compile an .rpg file and debug the generated C# program",
+            "body": {
+              "type": "rpg",
+              "request": "launch",
+              "name": "Debug RPG File",
+              "program": "^\"\\${file}\"",
+              "stopOnEntry": true
+            }
+          }
+        ]
+      }
+    ],
     "configuration": {
       "title": "RPGCompiler",
       "properties": {
@@ -66,6 +193,21 @@
           "type": "string",
           "default": "src/RPGCompiler.Console",
           "description": "Path to the RPGCompiler.Console project, relative to the workspace folder."
+        },
+        "rpgcompiler.languageServer.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run the RPGCompiler language server (diagnostics, completions, go-to-definition and hovers for .rpg files)."
+        },
+        "rpgcompiler.languageServer.projectPath": {
+          "type": "string",
+          "default": "src/RPGCompiler.LanguageServer",
+          "description": "Path to the RPGCompiler.LanguageServer project, relative to the first workspace folder. It's built with dotnet build when the extension starts."
+        },
+        "rpgcompiler.languageServer.path": {
+          "type": "string",
+          "default": "",
+          "description": "Path to a prebuilt RPGCompiler.LanguageServer.dll (relative paths resolve against the first workspace folder). Overrides languageServer.projectPath; use it when working outside the RPGCompiler repository."
         }
       }
     }
@@ -76,7 +218,10 @@
   },
   "devDependencies": {
     "@types/node": "^18.19.0",
-    "@types/vscode": "^1.74.0",
+    "@types/vscode": "~1.91.0",
     "typescript": "^5.4.0"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^10.1.1"
   }
 }

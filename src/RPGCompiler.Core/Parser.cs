@@ -50,8 +50,20 @@ namespace RPGCompiler.Core
             return true;
         }
 
-        // Small line-based parser for common RPG-like constructs.
+        // Small line-based parser for common RPG-like constructs. Each statement's Line is its
+        // 1-based source line; statements synthesized from a group of lines (e.g. a CASE group's
+        // if/else-if chain) get the line being processed when they were produced.
         public static IEnumerable<RpgStatement> ParseLines(IEnumerable<string> lines)
+        {
+            var current = new int[1];
+            foreach (var stmt in ParseLinesCore(lines, current))
+            {
+                stmt.Line ??= current[0];
+                yield return stmt;
+            }
+        }
+
+        private static IEnumerable<RpgStatement> ParseLinesCore(IEnumerable<string> lines, int[] currentLine)
         {
             RpgStatement? lastRead = null;
             RpgStatement? lastApiCall = null;
@@ -66,17 +78,20 @@ namespace RPGCompiler.Core
             var inCaseGroup = false;
             // pending CASE selector-based dispatch, accumulated until a closing END
             string? pendingCaseSelector = null;
-            List<(string cond, string sub)>? pendingCaseEntries = null;
+            List<(string cond, string sub, int line)>? pendingCaseEntries = null;
             string? pendingCaseElseSub = null;
+            int pendingCaseElseLine = 0;
             // pending EEXSR call, accumulating positional PARAM values until a non-PARAM line
             RpgStatement? pendingEexsr = null;
             List<string>? pendingEexsrParams = null;
 
+            var lineNo = 0;
             foreach (var l in lines)
             {
+                currentLine[0] = ++lineNo;
                 var line = l?.Trim();
                 if (string.IsNullOrEmpty(line)) continue;
-                var s = new RpgStatement { Raw = line };
+                var s = new RpgStatement { Raw = line, Line = lineNo };
 
                 var up = line.ToUpperInvariant();
 
@@ -86,16 +101,16 @@ namespace RPGCompiler.Core
                     if (up == "END")
                     {
                         var first = true;
-                        foreach (var (cond, sub) in pendingCaseEntries ?? new List<(string, string)>())
+                        foreach (var (cond, sub, entryLine) in pendingCaseEntries ?? new List<(string, string, int)>())
                         {
-                            yield return new RpgStatement { Raw = line, Type = first ? RpgStatementType.If : RpgStatementType.ElseIf, Condition = cond };
-                            yield return new RpgStatement { Raw = line, Type = RpgStatementType.Call, SubroutineName = sub };
+                            yield return new RpgStatement { Raw = line, Line = entryLine, Type = first ? RpgStatementType.If : RpgStatementType.ElseIf, Condition = cond };
+                            yield return new RpgStatement { Raw = line, Line = entryLine, Type = RpgStatementType.Call, SubroutineName = sub };
                             first = false;
                         }
                         if (pendingCaseElseSub != null)
                         {
-                            yield return new RpgStatement { Raw = line, Type = RpgStatementType.Else };
-                            yield return new RpgStatement { Raw = line, Type = RpgStatementType.Call, SubroutineName = pendingCaseElseSub };
+                            yield return new RpgStatement { Raw = line, Line = pendingCaseElseLine, Type = RpgStatementType.Else };
+                            yield return new RpgStatement { Raw = line, Line = pendingCaseElseLine, Type = RpgStatementType.Call, SubroutineName = pendingCaseElseSub };
                         }
                         yield return new RpgStatement { Raw = line, Type = RpgStatementType.EndIf };
                         pendingCaseSelector = null;
@@ -113,14 +128,15 @@ namespace RPGCompiler.Core
                         if (left.Equals("*ELSE", StringComparison.OrdinalIgnoreCase))
                         {
                             pendingCaseElseSub = subName;
+                            pendingCaseElseLine = lineNo;
                         }
                         else if (Regex.IsMatch(left, @"\bTHRU\b", RegexOptions.IgnoreCase))
                         {
                             var rangeParts = Regex.Split(left, @"\s+THRU\s+", RegexOptions.IgnoreCase);
                             if (rangeParts.Length == 2)
                             {
-                                pendingCaseEntries ??= new List<(string, string)>();
-                                pendingCaseEntries.Add(($"({pendingCaseSelector} >= {rangeParts[0].Trim()} && {pendingCaseSelector} <= {rangeParts[1].Trim()})", subName));
+                                pendingCaseEntries ??= new List<(string, string, int)>();
+                                pendingCaseEntries.Add(($"({pendingCaseSelector} >= {rangeParts[0].Trim()} && {pendingCaseSelector} <= {rangeParts[1].Trim()})", subName, lineNo));
                             }
                         }
                         else if (Regex.IsMatch(left, @"\bOR\b", RegexOptions.IgnoreCase))
@@ -128,13 +144,13 @@ namespace RPGCompiler.Core
                             var altValues = Regex.Split(left, @"\s+OR\s+", RegexOptions.IgnoreCase);
                             var clauses = new List<string>();
                             foreach (var v in altValues) clauses.Add($"{pendingCaseSelector} == {v.Trim()}");
-                            pendingCaseEntries ??= new List<(string, string)>();
-                            pendingCaseEntries.Add(("(" + string.Join(" || ", clauses) + ")", subName));
+                            pendingCaseEntries ??= new List<(string, string, int)>();
+                            pendingCaseEntries.Add(("(" + string.Join(" || ", clauses) + ")", subName, lineNo));
                         }
                         else
                         {
-                            pendingCaseEntries ??= new List<(string, string)>();
-                            pendingCaseEntries.Add(($"{pendingCaseSelector} == {left}", subName));
+                            pendingCaseEntries ??= new List<(string, string, int)>();
+                            pendingCaseEntries.Add(($"{pendingCaseSelector} == {left}", subName, lineNo));
                         }
                     }
                     continue;
@@ -372,7 +388,7 @@ namespace RPGCompiler.Core
                 else if (up.StartsWith("CASE") && (up.Length == 4 || up[4] == ' '))
                 {
                     pendingCaseSelector = up.Length > 4 ? line.Substring(4).Trim() : string.Empty;
-                    pendingCaseEntries = new List<(string, string)>();
+                    pendingCaseEntries = new List<(string, string, int)>();
                     pendingCaseElseSub = null;
                     continue;
                 }
@@ -430,7 +446,7 @@ namespace RPGCompiler.Core
                     var dash = line.IndexOf('-');
                     var rest = dash >= 0 ? line.Substring(dash + 1).Trim() : line.Substring(5).Trim();
                     var toks = rest.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-                    var eexsrStmt = new RpgStatement { Raw = line, Type = RpgStatementType.Call };
+                    var eexsrStmt = new RpgStatement { Raw = line, Line = lineNo, Type = RpgStatementType.Call };
                     if (toks.Length >= 1) eexsrStmt.SubroutineName = toks[0];
                     if (toks.Length >= 2) eexsrStmt.VarName = toks[1];
                     pendingEexsr = eexsrStmt;

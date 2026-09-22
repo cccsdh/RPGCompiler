@@ -3,15 +3,51 @@
   "name": "RPG",
   "scopeName": "source.rpg",
   "patterns": [
-    { "include": "#strings" },
-    { "include": "#indicators" },
-    { "include": "#indicator-suffix" },
-    { "include": "#dash-keywords" },
-    { "include": "#conditional-opcodes" },
-    { "include": "#case-entry" },
-    { "include": "#classical-opcodes" },
-    { "include": "#numbers" },
-    { "include": "#arrow" }
+    {
+      "include": "#fixed-compile-time-data"
+    },
+    {
+      "include": "#fixed-comment"
+    },
+    {
+      "include": "#fixed-calculation"
+    },
+    {
+      "include": "#fixed-control"
+    },
+    {
+      "include": "#fixed-extension"
+    },
+    {
+      "include": "#fixed-other-spec"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#indicators"
+    },
+    {
+      "include": "#indicator-suffix"
+    },
+    {
+      "include": "#dash-keywords"
+    },
+    {
+      "include": "#conditional-opcodes"
+    },
+    {
+      "include": "#case-entry"
+    },
+    {
+      "include": "#classical-opcodes"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#arrow"
+    }
   ],
   "repository": {
     "strings": {
@@ -19,7 +55,10 @@
       "begin": "\"",
       "end": "\"",
       "patterns": [
-        { "name": "constant.character.escape.rpg", "match": "\\\\." }
+        {
+          "name": "constant.character.escape.rpg",
+          "match": "\\\\."
+        }
       ]
     },
     "indicators": {
@@ -31,8 +70,12 @@
       "comment": "the generic IND(hi,lo,eq) resulting-indicator clause any classical opcode can carry",
       "match": "\\b(IND)\\s*(\\()",
       "captures": {
-        "1": { "name": "keyword.control.rpg" },
-        "2": { "name": "punctuation.section.parens.rpg" }
+        "1": {
+          "name": "keyword.control.rpg"
+        },
+        "2": {
+          "name": "punctuation.section.parens.rpg"
+        }
       }
     },
     "dash-keywords": {
@@ -62,6 +105,196 @@
     "arrow": {
       "name": "keyword.operator.mapping.rpg",
       "match": "->"
+    },
+    "fixed-compile-time-data": {
+      "comment": "** (or VVECTOR) records: everything after them is compile-time vector data",
+      "begin": "^(\\*\\*)(?=\\s|$)|^([ 0-9]{5})([Vv])(VECTOR)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.directive.rpg"
+        },
+        "2": {
+          "name": "comment.line.sequence.rpg"
+        },
+        "3": {
+          "name": "keyword.other.spec-type.rpg"
+        },
+        "4": {
+          "name": "keyword.control.directive.rpg"
+        }
+      },
+      "end": "(?!)",
+      "contentName": "string.unquoted.vector-data.rpg"
+    },
+    "fixed-comment": {
+      "comment": "fixed-format comment: an asterisk in column 7",
+      "name": "comment.line.asterisk.rpg",
+      "match": "^[ 0-9]{5}[A-Za-z]\\*.*$"
+    },
+    "fixed-calculation": {
+      "comment": "Calculation Specification by column: 1-5 sequence, 6 C, 7-8 control level, 9-17 indicators, 18-27 Factor 1, 28-32 operation, 33-42 Factor 2, 43-48 Result Field, 49-51 length, 52 decimals, 53 half adjust, 54-59 resulting indicators, 60-74 comments, 75-80 identification",
+      "match": "^([ 0-9]{5})([Cc])(.{0,2})(.{0,9})(.{0,10})(.{0,5})(.{0,10})(.{0,6})(.{0,3})(.?)(.?)(.{0,6})(.{0,15})(.*)$",
+      "captures": {
+        "1": {
+          "name": "comment.line.sequence.rpg"
+        },
+        "2": {
+          "name": "keyword.other.spec-type.rpg"
+        },
+        "3": {
+          "name": "keyword.control.level.rpg"
+        },
+        "4": {
+          "name": "variable.language.indicator.rpg"
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#fixed-operand"
+            }
+          ]
+        },
+        "6": {
+          "name": "keyword.other.opcode.rpg"
+        },
+        "7": {
+          "patterns": [
+            {
+              "include": "#fixed-operand"
+            }
+          ]
+        },
+        "8": {
+          "name": "variable.other.result.rpg",
+          "patterns": [
+            {
+              "include": "#fixed-operand"
+            }
+          ]
+        },
+        "9": {
+          "name": "constant.numeric.length.rpg"
+        },
+        "10": {
+          "name": "constant.numeric.decimals.rpg"
+        },
+        "11": {
+          "name": "keyword.operator.half-adjust.rpg"
+        },
+        "12": {
+          "name": "variable.language.indicator.rpg"
+        },
+        "13": {
+          "name": "comment.line.rpg"
+        },
+        "14": {
+          "name": "comment.line.identification.rpg"
+        }
+      }
+    },
+    "fixed-operand": {
+      "patterns": [
+        {
+          "name": "string.quoted.single.rpg",
+          "match": "'(?:[^']|'')*'"
+        },
+        {
+          "name": "constant.character.hex.rpg",
+          "match": "@[0-9A-Fa-f]*@"
+        },
+        {
+          "name": "constant.language.figurative.rpg",
+          "match": "(?i)\\*(BLANKS?|ZEROS?|ELSE|LIKE)\b"
+        },
+        {
+          "name": "variable.language.indicator.rpg",
+          "match": "(?i)\\*IN[A-Z0-9]{0,2}"
+        },
+        {
+          "name": "variable.language.special.rpg",
+          "match": "\b(UDATE|JDATE|UMONTH|UDAY|UYEAR|UTIME|UDAYNM|PAGE[1-9]?)\b"
+        },
+        {
+          "name": "constant.numeric.rpg",
+          "match": "[+-]?(\\d+([.,]\\d*)?|[.,]\\d+)"
+        },
+        {
+          "name": "variable.other.rpg",
+          "match": "[A-Za-z$#@][A-Za-z0-9$#@_]*"
+        }
+      ]
+    },
+    "fixed-control": {
+      "comment": "Control Specification (H): option entries in single columns",
+      "match": "^([ 0-9]{5})([Hh])(.*)$",
+      "captures": {
+        "1": {
+          "name": "comment.line.sequence.rpg"
+        },
+        "2": {
+          "name": "keyword.other.spec-type.rpg"
+        },
+        "3": {
+          "name": "constant.other.option.rpg"
+        }
+      }
+    },
+    "fixed-extension": {
+      "comment": "Extension Specification (E): 11-18 from file, 19-26 to file, 27-32 vector, 33-35 per record, 36-39 per vector, 40-42 length, 43 packed, 44 decimals, 45 sequence, 46-57 alternating vector, 58-74 comments",
+      "match": "^([ 0-9]{5})([Ee])(.{0,4})(.{0,8})(.{0,8})(.{0,6})(.{0,3})(.{0,4})(.{0,3})(.?)(.?)(.?)(.{0,12})(.*)$",
+      "captures": {
+        "1": {
+          "name": "comment.line.sequence.rpg"
+        },
+        "2": {
+          "name": "keyword.other.spec-type.rpg"
+        },
+        "4": {
+          "name": "entity.name.type.file.rpg"
+        },
+        "5": {
+          "name": "entity.name.type.file.rpg"
+        },
+        "6": {
+          "name": "entity.name.variable.vector.rpg"
+        },
+        "7": {
+          "name": "constant.numeric.rpg"
+        },
+        "8": {
+          "name": "constant.numeric.rpg"
+        },
+        "9": {
+          "name": "constant.numeric.rpg"
+        },
+        "10": {
+          "name": "keyword.other.format.rpg"
+        },
+        "11": {
+          "name": "constant.numeric.rpg"
+        },
+        "12": {
+          "name": "keyword.other.sequence.rpg"
+        },
+        "13": {
+          "name": "entity.name.variable.vector.rpg"
+        },
+        "14": {
+          "name": "comment.line.rpg"
+        }
+      }
+    },
+    "fixed-other-spec": {
+      "comment": "other fixed-format specification types (F, I, O, L, T, A): not supported by the compiler yet",
+      "match": "^([ 0-9]{5})([FfIiOoLlTtAa])(.*)$",
+      "captures": {
+        "1": {
+          "name": "comment.line.sequence.rpg"
+        },
+        "2": {
+          "name": "keyword.other.spec-type.rpg"
+        }
+      }
     }
   }
 }

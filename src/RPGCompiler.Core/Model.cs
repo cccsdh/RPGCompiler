@@ -36,6 +36,8 @@ namespace RPGCompiler.Core
     {
         public RpgStatementType Type { get; set; }
         public string Raw { get; set; } = string.Empty;
+        // 1-based line number of the source line this statement came from
+        public int? Line { get; set; }
 
         // parsed helpers
         public string? VarName { get; set; }
@@ -71,6 +73,13 @@ namespace RPGCompiler.Core
         public List<string?>? ResultingIndicators { get; set; }
         // Array dimension for DCL- declarations using DIM(n)
         public int? ArrayDim { get; set; }
+    }
+
+    // A problem the generator found while emitting code (e.g. an unrecognized statement)
+    public class GeneratorDiagnostic
+    {
+        public int? Line { get; set; }
+        public string Message { get; set; } = string.Empty;
     }
 
     public class ApiMapping

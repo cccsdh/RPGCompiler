@@ -15,6 +15,8 @@ namespace RPGCompiler.TestHarness
             TestReadMap();
             TestApiMap();
             TestDbMap();
+            TestSourceLineMapping();
+            ClassicTests.RunAll();
             TestConfig();
             TestSqlNormalization();
 
@@ -135,6 +137,26 @@ namespace RPGCompiler.TestHarness
             Console.WriteLine("--- Generated for ApiMap Test ---");
             Console.WriteLine(cs);
             Console.WriteLine("TestApiMap passed (code generated).");
+        }
+
+        static void TestSourceLineMapping()
+        {
+            var lines = new[] { "DCL-X INT", "", "EVAL- X = 1", "CASE X", "1: SUBA", "*ELSE: SUBB", "END", "FROBNICATE" };
+            var stmts = Parser.ParseLines(lines).ToList();
+            Assert(stmts[0].Line == 1 && stmts[1].Line == 3, "statements carry their 1-based source line (blank lines counted)");
+            var caseIf = stmts.First(s => s.Type == RpgStatementType.If);
+            var caseElse = stmts.First(s => s.Type == RpgStatementType.Else);
+            Assert(caseIf.Line == 5 && caseElse.Line == 6, "CASE entries keep their own lines, not the closing END's");
+
+            var diags = new System.Collections.Generic.List<GeneratorDiagnostic>();
+            var cs = Generator.GenerateCSharp(stmts, "LineNs", sourcePath: "t.rpg", diagnostics: diags);
+            var csLines = cs.Split(Environment.NewLine);
+            var evalIdx = Array.FindIndex(csLines, l => l.Trim() == "X = 1;");
+            Assert(evalIdx > 0 && csLines[evalIdx - 1] == "#line 3 \"t.rpg\"", "each generated line is preceded by its #line directive");
+            Assert(cs.Contains("#line default"), "#line mapping is reset after the statements");
+            Assert(diags.Count == 1 && diags[0].Line == 8, "unrecognized statement reported on its line");
+            Assert(!Generator.GenerateCSharp(Parser.ParseLines(lines).ToList(), "LineNs").Contains("#line"), "no #line without sourcePath");
+            Console.WriteLine("TestSourceLineMapping passed.");
         }
 
         static void TestDbMap()
